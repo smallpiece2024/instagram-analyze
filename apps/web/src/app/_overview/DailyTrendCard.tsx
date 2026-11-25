@@ -2,7 +2,7 @@ import { Card } from "@/components/Card";
 import { LineChart } from "@/components/charts/LineChart";
 import { VBars } from "@/components/charts/VBars";
 import { formatCount, formatDateShort, formatJst, mediaTitle } from "@/lib/format";
-import { clampPeriod, compareYmd, eachDay, periodLength, type Period, type Ymd } from "@/lib/period";
+import { addDays, clampPeriod, compareYmd, eachDay, periodLength, type Period, type Ymd } from "@/lib/period";
 import { getMetricChangeDates, getPostMarkers } from "@/lib/queries/overview";
 import { getDailySeries, getFollowerChange, getFollowerSeries } from "@/lib/queries/period-summary";
 import { LoadError } from "./states";
@@ -50,7 +50,8 @@ export async function DailyTrendCard({ accountId, period, dataStart, dailyFetche
   const axis = clamped?.period ?? { from: period.from, to };
   const [daily, followers, markers, changes] = await Promise.all([
     getDailySeries(accountId, axis.from, axis.to),
-    getFollowerSeries(accountId, axis.from, axis.to),
+    // 最初の日の増分を出すために、軸の 1 日前の記録から読む
+    getFollowerSeries(accountId, addDays(axis.from, -1), axis.to),
     getPostMarkers(accountId, axis.from, axis.to),
     getMetricChangeDates(axis.from, axis.to),
   ]);
@@ -78,6 +79,16 @@ export async function DailyTrendCard({ accountId, period, dataStart, dailyFetche
   const followerByDate = new Map(followers.data.map((p) => [p.captured_on, p.followers_count]));
   const followerValues = dates.map((d) => followerByDate.get(d) ?? null);
   const lastFollower = [...followerValues].reverse().find((v): v is number => v !== null);
+  // 前日からの増分。その日か前日の記録がない日は出さない（2 日分を 1 本にまとめない）。
+  // 棒の縦軸は 0 から。減った日は棒を描かず、ヒントにだけ数を出す（2026-11-25 のユーザーの決定）
+  const followerDeltas = dates.map((d) => {
+    const cur = followerByDate.get(d);
+    const prev = followerByDate.get(addDays(d, -1));
+    return cur == null || prev == null ? null : cur - prev;
+  });
+  const deltaTips = followerDeltas.map((v, i) =>
+    v === null ? `前日からの増分 ${labels[i] ?? ""}: —` : `前日からの増分 ${labels[i] ?? ""}: ${v > 0 ? "+" : ""}${formatCount(v)}`,
+  );
 
   // 同じ日の投稿は印を 1 つにまとめ、ヒントに投稿ごとの「投稿日時」と「題名」の 2 行を空行で区切って並べる
   const tipsByIndex = new Map<number, string[]>();
@@ -150,6 +161,20 @@ export async function DailyTrendCard({ accountId, period, dataStart, dailyFetche
                 endLabel: lastFollower === undefined ? undefined : formatCount(lastFollower),
               },
             ]}
+          />
+        </div>
+      ))}
+      <p className="small muted mt-6">フォロワー数の前日からの増分</p>
+      {WIDTHS.map(({ width, className: cls }) => (
+        <div key={width} className={`chart ${cls}`}>
+          <VBars
+            title="フォロワー数の前日からの増分の棒グラフ"
+            values={followerDeltas}
+            labels={labels}
+            tips={deltaTips}
+            color="var(--chart-1)"
+            width={width}
+            height={100}
           />
         </div>
       ))}
