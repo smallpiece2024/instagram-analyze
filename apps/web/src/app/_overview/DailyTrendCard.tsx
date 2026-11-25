@@ -175,6 +175,7 @@ export async function DailyTrendCard({ accountId, period, dataStart, dailyFetche
             color="var(--chart-1)"
             width={width}
             height={100}
+            tickStep={5}
           />
         </div>
       ))}
