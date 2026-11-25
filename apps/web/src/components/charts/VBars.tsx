@@ -28,6 +28,11 @@ export interface VBarsProps {
   tips?: readonly string[];
   noAxis?: boolean;
   maxBar?: number;
+  /**
+   * 縦軸の目盛の刻み。あれば上端を「値の最大を刻みの倍数に切り上げた値」にし、目盛を刻みごとに置く
+   * （値が全部 0 でも刻み 1 つ分）。省略時は切りのよい上端を 4 等分
+   */
+  tickStep?: number;
 }
 
 /** 縦棒（見本の `vbars`）。値が null の棒は「—」を書く */
@@ -49,12 +54,17 @@ export function VBars({
   tips,
   noAxis,
   maxBar = 26,
+  tickStep,
 }: VBarsProps) {
   const m = { t: 18, r: 8, b: nLabels ? 40 : 26, l: noAxis ? 8 : 44 };
   const iw = Math.max(1, width - m.l - m.r);
   const ih = Math.max(1, height - m.t - m.b);
   const vals = values.map((v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0));
-  const max = niceMax(Math.max(0, ...vals) * 1.1);
+  const stepped = tickStep !== undefined && tickStep > 0;
+  const max = stepped
+    ? Math.max(1, Math.ceil(Math.max(0, ...vals) / tickStep)) * tickStep
+    : niceMax(Math.max(0, ...vals) * 1.1);
+  const tickValues = ticks(0, max, stepped ? Math.round(max / tickStep) : 4);
   const n = values.length;
   const slot = n > 0 ? iw / n : iw;
   const bw = Math.min(maxBar, slot * 0.62);
@@ -78,12 +88,12 @@ export function VBars({
       ) : (
         <>
           <g className="chart-grid">
-            {ticks(0, max, 4).map((t) => (
+            {tickValues.map((t) => (
               <line key={t} x1={m.l} x2={width - m.r} y1={coord(y(t))} y2={coord(y(t))} />
             ))}
           </g>
           <g className="chart-axis">
-            {ticks(0, max, 4).map((t) => (
+            {tickValues.map((t) => (
               <text key={t} x={m.l - 6} y={coord(y(t) + 4)} textAnchor="end">
                 {formatAxis(t, format)}
               </text>
