@@ -314,6 +314,16 @@ describe("classifyGraphError", () => {
     expect(classifyGraphError(404, undefined)).toBe("fatal");
     expect(classifyGraphError(400, { message: "x", code: 3 })).toBe("fatal");
   });
+
+  it("fatal: コード 10 でも閲覧者不足のストーリーズ（Not enough viewers）は権限不足にしない", () => {
+    expect(
+      classifyGraphError(400, {
+        message: "(#10) Not enough viewers for the media to show insights",
+        type: "OAuthException",
+        code: 10,
+      }),
+    ).toBe("fatal");
+  });
 });
 
 // ---------------------------------------------------------------------------
