@@ -276,6 +276,13 @@ function isAuthCode(code: number): boolean {
   return code === 190 || code === 10 || (code >= 200 && code <= 299);
 }
 
+/**
+ * 閲覧者が 5 人未満のストーリーズの insights が返すエラーの文言。コードは権限不足と同じ 10 だが、
+ * トークンの問題ではないので `fatal`（指標は null の行）にする。2026-12-13 の本番で
+ * `(#10) Not enough viewers for the media to show insights`（HTTP 400、type `OAuthException`）を確認
+ */
+const NOT_ENOUGH_VIEWERS_MESSAGE = "Not enough viewers";
+
 /** エラーを 4 つに分類する純粋関数。`status` は HTTP ステータス（レスポンスなしは 0） */
 export function classifyGraphError(status: number, error: GraphError | undefined): GraphErrorClass {
   if (status === 0) return "transient";
@@ -283,6 +290,7 @@ export function classifyGraphError(status: number, error: GraphError | undefined
   if (status === 429) return "rate";
   const code = error?.code;
   if (typeof code === "number") {
+    if (code === 10 && error?.message?.includes(NOT_ENOUGH_VIEWERS_MESSAGE)) return "fatal";
     if (isRateLimitCode(code)) return "rate";
     if (isAuthCode(code)) return "auth";
     if (code === 1 || code === 2) return "transient";
